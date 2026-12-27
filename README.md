@@ -1,40 +1,60 @@
-# Kriss Shrestha — space portfolio
+<div align="center">
 
-Astro + TypeScript static portfolio with a persistent Three.js universe, Markdown project content, and a plain accessible project list.
+<img src="assets/banner.svg" alt="Kriss Shrestha, space portfolio" width="100%">
 
-## Local development
+<br>
+
+![Astro](https://img.shields.io/badge/Astro-050507?style=for-the-badge&logo=astro&logoColor=white)
+![Three.js](https://img.shields.io/badge/Three.js-050507?style=for-the-badge&logo=threedotjs&logoColor=white)
+![GSAP](https://img.shields.io/badge/GSAP-050507?style=for-the-badge&logo=greensock&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-050507?style=for-the-badge&logo=typescript&logoColor=white)
+
+**A portfolio you don't just scroll. You explore it.**
+
+</div>
+
+---
+
+## 🌌 The universe
+
+Each cluster of stars is one of my projects, floating in an interactive 3D space.
+
+| | |
+|---|---|
+| 🖱️ **Drag** | Rotate the universe |
+| 🔭 **Scroll** | Zoom in and out |
+| 🪐 **Explore** | A page for every project |
+| 🧭 **Navigate** | Home, Projects, About, Timeline, Contact |
+
+## 🚀 Featured missions
+
+| Project | What it is | Built with |
+|---|---|---|
+| 🎧 **Moodify** | Mood-based music recommendations (fork of a training project) | React, Vite, Node.js, Express |
+| 🎓 **Student Management System** | Manage students, courses and subjects | React, Tailwind CSS, Node.js, Express |
+| ☀️ **Solar System Animation** | A short 3D animation of our Solar System | Blender |
+
+## 🛠️ Launch it locally
 
 ```bash
+git clone https://github.com/KyrosXVI/REPO-NAME.git
+cd REPO-NAME
 npm install
-npm run dev       # http://localhost:4321
-npm run check     # TypeScript + Astro diagnostics
-npm run build     # static site in dist/
-npm run preview   # preview the built site
+npm run dev
 ```
 
-## Adding a project
+Open the address shown in the terminal. Use `npm run build` to create the production site.
 
-Add a Markdown file to `src/content/projects/`. The filename becomes the URL slug (`/projects/<filename>/`) and the body generated in the universe. Required frontmatter:
+## 👨‍🚀 About me
 
-```yaml
-title: Project name
-summary: One or two sentences.
-order: 4
-bodyType: nebula # nebula | ringed-planet | star-system
-repo: https://github.com/...
-stack: [React, Node.js]
-problem: ...
-built: ...
-learned: ...
-screenshots: [] # optional: [{ src, alt, caption? }]
-links: []       # optional: [{ label, href }]
-fork: false     # optional
-```
+- 🎓 Computer Engineering student, Himalaya College of Engineering (IOE affiliated), Nepal
+- 🏫 +2 from Gandaki Boarding School
+- ✨ Passionate about space
 
-Contact details, the intro line, and menu links live in `src/data/site.ts`. Drop your own photo at `public/images/portrait.jpg` (or `.png`/`.webp`) to show it on `/about/`. Palette and typography live in `src/styles/global.css` (Palette B — Spiral Arm).
+<div align="center">
 
-## Deployment
+[![GitHub](https://img.shields.io/badge/GitHub-KyrosXVI-050507?style=for-the-badge&logo=github)](https://github.com/KyrosXVI)
 
-Static output (`dist/`), configured for Vercel in `vercel.json`. Import the GitHub repository in Vercel with the Astro preset; no environment variables are required.
+*Made under the same sky, somewhere in Nepal.* 🌠
 
-Keep secrets out of the repository: `.env`, `.env.*`, and `.vercel/` are ignored in `.gitignore`.
+</div>
