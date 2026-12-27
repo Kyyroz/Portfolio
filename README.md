@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/banner.svg" alt="Kriss Shrestha, space portfolio" width="100%">
+<img src="banner.svg" alt="Kriss Shrestha, space portfolio" width="100%">
 
 <br>
 
