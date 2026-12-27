@@ -1,0 +1,29 @@
+---
+import { site } from '../data/site';
+
+const { currentPath } = Astro.props as { currentPath: string };
+
+function isCurrent(href: string, path: string): boolean {
+  return href === '/' ? path === '/' : path === href || path.startsWith(href);
+}
+---
+
+<a class="skip-link" href="#main">Skip to content</a>
+
+<header class="site-menu">
+  <a class="site-menu__brand" href="/">{site.name}</a>
+  <nav class="site-menu__nav" aria-label="Main navigation">
+    <ul class="site-menu__links">
+      {
+        site.menu.map((item) => (
+          <li>
+            <a href={item.href} aria-current={isCurrent(item.href, currentPath) ? 'page' : undefined}>
+              {item.label}
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+    <span class="site-menu__indicator" aria-hidden="true"></span>
+  </nav>
+</header>

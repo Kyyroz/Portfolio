@@ -1,0 +1,16 @@
+---
+import { getCollection } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import ProjectList from '../../components/ProjectList.astro';
+
+const projects = await getCollection('projects');
+---
+
+<Base title="Projects" description="Projects by Kriss Shrestha">
+  <p class="eyebrow">Selected work</p>
+  <h1 class="page-title">Projects</h1>
+  <p class="section__intro">
+    Each project has its own page with the problem, what I built, what I worked with, and links to the repository.
+  </p>
+  <ProjectList projects={projects} />
+</Base>

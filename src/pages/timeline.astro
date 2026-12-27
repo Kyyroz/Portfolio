@@ -1,0 +1,137 @@
+---
+import { getCollection } from 'astro:content';
+import Base from '../layouts/Base.astro';
+import { site } from '../data/site';
+
+const projects = (await getCollection('projects')).sort((a, b) => a.data.order - b.data.order);
+
+interface Waypoint { id: string; label: string; title: string; detail: string; href?: string }
+const waypoints: Waypoint[] = [
+  {
+    id: 'gbs',
+    label: 'Education',
+    title: '+2 — Gandaki Boarding School (GBS)',
+    detail: 'Completed +2 at Gandaki Boarding School (GBS).',
+  },
+  {
+    id: 'education',
+    label: 'Education',
+    title: 'Computer Engineering (BCT)',
+    detail: `Currently studying Computer Engineering (BCT) at ${site.college}, affiliated to IOE.`,
+  },
+  ...projects.map((project) => ({
+    id: project.id,
+    label: 'Project',
+    title: project.data.title,
+    detail: project.data.summary,
+    href: `/projects/${project.id}/`,
+  })),
+  {
+    id: 'next',
+    label: 'Now',
+    title: 'Looking for internships',
+    detail: 'Open to internships and good conversations about building things.',
+    href: '/contact/',
+  },
+];
+---
+
+<Base title="Timeline" description="A path through Kriss Shrestha's work and studies.">
+  <p class="eyebrow">Timeline</p>
+  <h1 class="page-title">Flight path</h1>
+  <p class="section__intro">A small path through the work and studies that are here right now.</p>
+
+  <div class="timeline" data-timeline>
+    <div class="timeline__viewport" aria-hidden="true">
+      <div class="timeline__starfield"></div>
+      <div class="timeline__path">
+        <div class="timeline__line"></div>
+        <div class="timeline__ship" data-timeline-ship>
+          <span class="timeline__ship-core"></span>
+        </div>
+        {waypoints.map((point, i) => (
+          <button
+            class={`timeline__node ${i === 0 ? 'is-active' : ''}`}
+            type="button"
+            style={`left:${(i / (waypoints.length - 1)) * 100}%`}
+            data-waypoint={String(i)}
+            aria-label={`Go to ${point.title}`}
+            aria-pressed={i === 0 ? 'true' : 'false'}
+          >
+            <span class="timeline__node-dot"></span>
+            <span class="timeline__node-label">{point.label}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+
+    <div class="timeline__card" aria-live="polite">
+      <p class="eyebrow" id="timeline-label">{waypoints[0].label}</p>
+      <h2 class="timeline__title" id="timeline-title">{waypoints[0].title}</h2>
+      <p class="timeline__detail" id="timeline-detail">{waypoints[0].detail}</p>
+      <p class="timeline__link-wrap">
+        <a class="project-link-pill" id="timeline-link" href={waypoints[0].href ?? '#'} style={waypoints[0].href ? '' : 'display:none'}>
+          Open
+        </a>
+      </p>
+    </div>
+
+    <div class="timeline__controls">
+      <button class="shot-viewer__navbtn" type="button" id="timeline-prev">Previous</button>
+      <button class="shot-viewer__navbtn" type="button" id="timeline-next">Next</button>
+    </div>
+
+    <noscript>
+      <ol class="timeline__fallback">
+        {waypoints.map((point) => (
+          <li>
+            <strong>{point.title}</strong> — {point.detail}
+            {point.href && <span> (<a href={point.href}>Open</a>)</span>}
+          </li>
+        ))}
+      </ol>
+    </noscript>
+  </div>
+
+  <script define:vars={{ waypoints }}>
+    const initTimeline = () => {
+      const root = document.querySelector('[data-timeline]');
+      if (!root || root.dataset.bound === 'true') return;
+      root.dataset.bound = 'true';
+      const ship = root.querySelector('[data-timeline-ship]');
+      const label = root.querySelector('#timeline-label');
+      const title = root.querySelector('#timeline-title');
+      const detail = root.querySelector('#timeline-detail');
+      const link = root.querySelector('#timeline-link');
+      const nodes = Array.from(root.querySelectorAll('[data-waypoint]'));
+      const prev = root.querySelector('#timeline-prev');
+      const next = root.querySelector('#timeline-next');
+      let current = 0;
+
+      const render = (index) => {
+        current = Math.max(0, Math.min(waypoints.length - 1, index));
+        const point = waypoints[current];
+        const pct = (current / (waypoints.length - 1)) * 100;
+        if (ship instanceof HTMLElement) ship.style.left = pct + '%';
+        if (label) label.textContent = point.label;
+        if (title) title.textContent = point.title;
+        if (detail) detail.textContent = point.detail;
+        if (link instanceof HTMLAnchorElement) {
+          if (point.href) { link.href = point.href; link.style.display = ''; link.textContent = point.href.startsWith('/projects/') ? 'Open project' : 'Open'; }
+          else { link.style.display = 'none'; }
+        }
+        nodes.forEach((node, i) => {
+          node.classList.toggle('is-active', i === current);
+          node.setAttribute('aria-pressed', i === current ? 'true' : 'false');
+        });
+      };
+
+      nodes.forEach((node) => node.addEventListener('click', () => render(Number(node.dataset.waypoint || 0))));
+      prev?.addEventListener('click', () => render(current - 1));
+      next?.addEventListener('click', () => render(current + 1));
+      render(0);
+    };
+    document.addEventListener('astro:page-load', initTimeline);
+    initTimeline();
+  </script>
+</Base>

@@ -1,0 +1,193 @@
+---
+import { ClientRouter } from 'astro:transitions';
+import { getCollection } from 'astro:content';
+import SiteMenu from '../components/SiteMenu.astro';
+import { site } from '../data/site';
+import '../styles/global.css';
+
+interface Props {
+  title: string;
+  description?: string;
+}
+
+const { title, description = site.oneLiner } = Astro.props;
+const pageTitle = title === site.name ? site.name : `${title} — ${site.name}`;
+const projects = await getCollection('projects');
+const universeData = [...projects]
+  .sort((a, b) => a.data.order - b.data.order)
+  .map((project) => ({
+    id: project.id,
+    title: project.data.title,
+    bodyType: project.data.bodyType,
+  }));
+const isHome = Astro.url.pathname === '/' || Astro.url.pathname === '';
+const isProjectPage = universeData.some(
+  (project) => Astro.url.pathname === `/projects/${project.id}/`,
+);
+const universeMode = isHome ? 'explore' : isProjectPage ? 'focus' : 'quiet';
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content={description} />
+    <meta name="theme-color" content="#08080b" />
+    <title>{pageTitle}</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <ClientRouter />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&family=Newsreader:opsz,wght@6..72,400&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body data-universe-mode={universeMode} data-opening="done">
+    <!-- Persistent canvas mount point, kept alive across pages by the client router. -->
+    <div
+      id="universe"
+      transition:persist
+      aria-hidden="true"
+      data-projects={JSON.stringify(universeData)}
+    >
+      <div id="universe-label" class="universe-label" hidden></div>
+    </div>
+    <SiteMenu currentPath={Astro.url.pathname} />
+    <div id="route-announcer" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+    <div id="opening-gate" class="opening-gate" hidden>
+      <div class="opening-gate__center" aria-hidden="true">
+        <div class="opening-gate__point"></div>
+        <div class="opening-gate__glow"></div>
+      </div>
+      <div class="opening-gate__copy">
+        <p id="opening-prompt" class="opening-gate__prompt">Click to start the creation</p>
+        <p class="opening-gate__hint">Tap, click or press Enter</p>
+      </div>
+    </div>
+    <button
+      id="skip-opening"
+      class="skip-opening"
+      type="button"
+      aria-label="Skip the opening animation"
+      hidden
+    >
+      Skip
+    </button>
+    <button
+      id="reset-view"
+      class="reset-view"
+      type="button"
+      aria-label="Reset camera view"
+      hidden
+    >
+      Reset view
+    </button>
+    <button
+      id="open-project"
+      class="open-project"
+      type="button"
+      aria-label="Open project"
+      hidden
+    >
+      Open project <span aria-hidden="true">&#8599;</span>
+    </button>
+    <main id="main" class="page-shell">
+      <slot />
+    </main>
+    <footer class="site-footer">
+      <span>&copy; {new Date().getFullYear()} {site.name}</span>
+    </footer>
+  </body>
+</html>
+
+<script>
+  import gsap from 'gsap';
+
+  // Text and navigation render first; the 3D runtime loads on idle after `load`.
+  type IdleWindow = Window & {
+    requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => void;
+  };
+
+  const loadUniverse = () => import('../scripts/universe');
+  const schedule = () => {
+    const w = window as IdleWindow;
+    if (typeof w.requestIdleCallback === 'function') {
+      w.requestIdleCallback(() => void loadUniverse(), { timeout: 1200 });
+    } else {
+      window.setTimeout(() => void loadUniverse(), 0);
+    }
+  };
+
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  const positionMenuIndicator = (animate = true) => {
+    const nav = document.querySelector<HTMLElement>('.site-menu__nav');
+    const active = nav?.querySelector<HTMLElement>('a[aria-current="page"]');
+    const indicator = nav?.querySelector<HTMLElement>('.site-menu__indicator');
+    if (!nav || !active || !indicator) return;
+    const navRect = nav.getBoundingClientRect();
+    const rect = active.getBoundingClientRect();
+    const x = rect.left - navRect.left;
+    const width = Math.max(rect.width, 1);
+    gsap.to(indicator, {
+      x,
+      scaleX: width,
+      duration: animate && !reducedMotion ? 0.55 : 0,
+      ease: 'power3.out',
+      overwrite: true,
+    });
+  };
+
+  const revealPageText = () => {
+    if (reducedMotion || document.querySelector('[data-story]')) return;
+    if (document.body.dataset.universeMode === 'explore') return;
+    const nodes = Array.from(
+      document.querySelectorAll<HTMLElement>(
+        '.page-shell .eyebrow, .page-shell .page-title, .page-shell .hero__line, ' +
+          '.page-shell .hero__meta, .page-shell .section__intro, ' +
+          '.page-shell .case-section > h2, .page-shell .contact-list > li',
+      ),
+    ).filter((el) => !el.closest('#project-list'));
+    if (nodes.length === 0) return;
+    gsap.fromTo(
+      nodes,
+      { opacity: 0, y: 14 },
+      {
+        opacity: 1,
+        y: 0,
+        duration: 0.6,
+        stagger: 0.055,
+        ease: 'power3.out',
+        clearProps: 'opacity,transform',
+        overwrite: true,
+      },
+    );
+  };
+
+  let didNavigate = false;
+  document.addEventListener('astro:before-swap', () => {
+    didNavigate = true;
+  });
+  document.addEventListener('astro:page-load', () => {
+    const announcer = document.getElementById('route-announcer');
+    if (announcer) announcer.textContent = document.title;
+    if (didNavigate) {
+      const main = document.getElementById('main');
+      main?.setAttribute('tabindex', '-1');
+      main?.focus({ preventScroll: true });
+    }
+    positionMenuIndicator(didNavigate);
+    revealPageText();
+  });
+  window.addEventListener('resize', () => positionMenuIndicator(false));
+  document.fonts?.ready.then(() => positionMenuIndicator(false));
+  positionMenuIndicator(false);
+
+  if (document.readyState === 'complete') {
+    schedule();
+  } else {
+    window.addEventListener('load', schedule, { once: true });
+  }
+</script>

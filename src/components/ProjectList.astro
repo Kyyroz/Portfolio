@@ -1,0 +1,36 @@
+---
+import type { CollectionEntry } from 'astro:content';
+
+interface Props {
+  projects: CollectionEntry<'projects'>[];
+}
+
+const { projects } = Astro.props;
+const ordered = [...projects].sort((a, b) => a.data.order - b.data.order);
+---
+
+<ul class="project-list">
+  {
+    ordered.map((project, index) => (
+      <li class="project-list__item">
+        <a class="project-list__link" href={`/projects/${project.id}/`}>
+          <span class="project-list__index" aria-hidden="true">
+            {String(index + 1).padStart(2, '0')}
+          </span>
+          <span>
+            <span class="project-list__name">{project.data.title}</span>
+            <span class="project-list__summary">{project.data.summary}</span>
+            <ul class="project-list__tags" aria-label="Technologies">
+              {project.data.stack.slice(0, 5).map((tag) => (
+                <li class="project-list__tag">{tag}</li>
+              ))}
+            </ul>
+          </span>
+          <span class="project-list__arrow" aria-hidden="true">
+            Visit &#8599;
+          </span>
+        </a>
+      </li>
+    ))
+  }
+</ul>

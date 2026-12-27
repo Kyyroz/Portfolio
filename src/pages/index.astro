@@ -1,0 +1,29 @@
+---
+import { getCollection } from 'astro:content';
+import Base from '../layouts/Base.astro';
+import ProjectList from '../components/ProjectList.astro';
+import { site } from '../data/site';
+
+const projects = await getCollection('projects');
+---
+
+<Base title={site.name}>
+  <section class="hero" aria-labelledby="hero-title">
+    <p class="eyebrow">Space portfolio</p>
+    <h1 class="hero__title" id="hero-title">{site.name}</h1>
+    <p class="hero__line">{site.oneLiner}</p>
+    <p class="hero__meta">{site.college}</p>
+    <p class="hero__hint">
+      Drag to rotate &middot; Scroll to zoom &middot; Click a cluster to reveal its light
+      &middot; <a href="#project-list">Browse the project list &darr;</a>
+    </p>
+  </section>
+
+  <section class="section" id="project-list" aria-labelledby="projects-heading">
+    <h2 class="section__heading" id="projects-heading">Projects</h2>
+    <p class="section__intro">
+      A plain list of everything here, available with keyboard, screen reader, or without WebGL.
+    </p>
+    <ProjectList projects={projects} />
+  </section>
+</Base>

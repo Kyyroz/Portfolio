@@ -1,0 +1,391 @@
+---
+import { getCollection, render } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+
+export async function getStaticPaths() {
+  const projects = await getCollection('projects');
+  return projects.map((project) => ({
+    params: { slug: project.id },
+    props: { project },
+  }));
+}
+
+const { project } = Astro.props;
+const { Content } = await render(project);
+const { title, summary, repo, fork, stack, problem, built, learned, screenshots, links } = project.data;
+
+const allProjects = (await getCollection('projects')).sort((a, b) => a.data.order - b.data.order);
+const projectIndex = allProjects.findIndex((entry) => entry.id === project.id);
+const prevProject = projectIndex > 0 ? allProjects[projectIndex - 1] : null;
+const nextProject = projectIndex < allProjects.length - 1 ? allProjects[projectIndex + 1] : null;
+const demoLink = links.find((link) => /demo|live|site|app/i.test(link.label));
+const storyNumber = String(projectIndex + 1).padStart(2, '0');
+const storyTotal = String(allProjects.length).padStart(2, '0');
+---
+<Base title={title} description={summary}>
+  <div class="story-progress" aria-hidden="true">
+    <div class="story-progress__bar" data-progress-bar></div>
+  </div>
+
+  <a class="back-link" href="/" data-back-to-universe>&larr; Back to universe</a>
+
+  <div class="project-markers" aria-label="Project sections">
+    <button class="project-marker" type="button" data-marker="problem" data-target="section-problem">
+      <span class="project-marker__dot" aria-hidden="true"></span>
+      <span class="project-marker__label">Problem</span>
+    </button>
+    <button class="project-marker" type="button" data-marker="built" data-target="section-built">
+      <span class="project-marker__dot" aria-hidden="true"></span>
+      <span class="project-marker__label">What I built</span>
+    </button>
+    <button class="project-marker" type="button" data-marker="tech" data-target="section-tech">
+      <span class="project-marker__dot" aria-hidden="true"></span>
+      <span class="project-marker__label">Tech</span>
+    </button>
+    <button class="project-marker" type="button" data-marker="learned" data-target="section-learned">
+      <span class="project-marker__dot" aria-hidden="true"></span>
+      <span class="project-marker__label">What I learned</span>
+    </button>
+  </div>
+
+  <article class="story" data-story>
+    <header class="story-section story-hero" id="section-intro" data-story-section="intro">
+      <div class="story-card story-hero__card">
+        <p class="eyebrow story-reveal" data-depth="18">Project {storyNumber} / {storyTotal}</p>
+        <h1 class="story-title story-reveal" data-depth="36" id="project-title">{title}</h1>
+        <p class="story-summary story-reveal" data-depth="28">{summary}</p>
+        {
+          fork && (
+            <p class="story-note story-reveal" data-depth="18">
+              Note: this repository is a fork of a training project, hosted on my GitHub.
+            </p>
+          )
+        }
+        <div class="story-scroll-hint story-reveal" data-depth="14" aria-hidden="true">
+          Scroll to explore &darr;
+        </div>
+        {prevProject && (
+          <nav class="story-top-nav" aria-label="Previous project">
+            <a href={`/projects/${prevProject.id}/`}>&larr; {prevProject.data.title}</a>
+          </nav>
+        )}
+      </div>
+    </header>
+
+    <section
+      class="story-section story-block"
+      id="section-problem"
+      data-story-section="problem"
+      data-panel-section="problem"
+      aria-labelledby="problem-heading"
+    >
+      <div class="story-card">
+        <p class="eyebrow story-reveal" data-depth="16">01 / Context</p>
+        <h2 class="story-heading story-reveal" data-depth="30" id="problem-heading">Problem</h2>
+        <p class="story-text story-reveal" data-depth="24">{problem}</p>
+      </div>
+    </section>
+
+    <section
+      class="story-section story-block"
+      id="section-built"
+      data-story-section="built"
+      data-panel-section="built"
+      aria-labelledby="built-heading"
+    >
+      <div class="story-card">
+        <p class="eyebrow story-reveal" data-depth="16">02 / Build</p>
+        <h2 class="story-heading story-reveal" data-depth="30" id="built-heading">What I built</h2>
+        <p class="story-text story-reveal" data-depth="24">{built}</p>
+        <div class="prose story-reveal" data-depth="20">
+          <Content />
+        </div>
+      </div>
+    </section>
+
+    <section
+      class="story-section story-block"
+      id="section-tech"
+      data-story-section="tech"
+      data-panel-section="tech"
+      aria-labelledby="tech-heading"
+    >
+      <div class="story-card">
+        <p class="eyebrow story-reveal" data-depth="16">03 / Tools</p>
+        <h2 class="story-heading story-reveal" data-depth="30" id="tech-heading">Tech</h2>
+        <ul class="stack-list story-reveal" data-depth="22" aria-label="Tech and tools">
+          {stack.map((item) => <li>{item}</li>)}
+        </ul>
+      </div>
+    </section>
+
+    <section
+      class="story-section story-block"
+      id="section-learned"
+      data-story-section="learned"
+      data-panel-section="learned"
+      aria-labelledby="learned-heading"
+    >
+      <div class="story-card">
+        <p class="eyebrow story-reveal" data-depth="16">04 / Reflection</p>
+        <h2 class="story-heading story-reveal" data-depth="30" id="learned-heading">What I learned</h2>
+        <p class="story-text story-reveal" data-depth="24">{learned}</p>
+      </div>
+    </section>
+
+    {
+      screenshots.length > 0 && (
+        <section class="story-section story-block story-gallery" aria-labelledby="screenshots-heading">
+          <div class="story-card story-card--wide">
+            <p class="eyebrow story-reveal" data-depth="16">05 / Visuals</p>
+            <h2 class="story-heading story-reveal" data-depth="30" id="screenshots-heading">Screenshots</h2>
+            <div class="screenshot-grid">
+              {screenshots.map((shot, i) => (
+                <figure class="screenshot story-reveal" data-depth="38">
+                  <button
+                    class="screenshot__trigger"
+                    type="button"
+                    data-shot-open={String(i)}
+                    aria-label={`Open screenshot: ${shot.alt}`}
+                  >
+                    <img src={shot.src} alt={shot.alt} loading="lazy" />
+                  </button>
+                  {shot.caption && <figcaption>{shot.caption}</figcaption>}
+                </figure>
+              ))}
+            </div>
+          </div>
+        </section>
+      )
+    }
+
+    <section class="story-section story-block" aria-labelledby="links-heading">
+      <div class="story-card">
+        <p class="eyebrow story-reveal" data-depth="16">06 / Explore</p>
+        <h2 class="story-heading story-reveal" data-depth="30" id="links-heading">Links</h2>
+        <div class="project-links story-reveal" data-depth="22">
+          {demoLink && (
+            <a class="project-link-pill project-link-pill--primary" href={demoLink.href} rel="noopener noreferrer" target="_blank">
+              Live demo &#8599;
+            </a>
+          )}
+          <a class="project-link-pill" href={repo} rel="noopener noreferrer" target="_blank">GitHub &#8599;</a>
+          {links
+            .filter((link) => link !== demoLink)
+            .map((link) => (
+              <a class="project-link-pill" href={link.href} rel="noopener noreferrer" target="_blank">
+                {link.label} &#8599;
+              </a>
+            ))}
+        </div>
+      </div>
+    </section>
+
+    <section class="story-section story-next" data-story-section="next">
+      <div class="story-card story-next__card">
+        <p class="eyebrow story-reveal" data-depth="16">
+          {nextProject ? 'Next project' : 'End of the journey'}
+        </p>
+        <h2 class="story-next__title story-reveal" data-depth="34">
+          {nextProject ? nextProject.data.title : 'Return to the universe'}
+        </h2>
+        <a
+          class="story-next__link story-reveal"
+          data-depth="24"
+          href={nextProject ? `/projects/${nextProject.id}/` : '/'}
+        >
+          {nextProject ? 'Continue &rarr;' : 'Back to the universe &rarr;'}
+        </a>
+      </div>
+    </section>
+  </article>
+
+  <script type="application/json" id="story-shots" set:html={JSON.stringify(screenshots)} is:inline />
+
+  {screenshots.length > 0 && (
+    <dialog class="shot-viewer" id="shot-viewer" aria-label="Screenshot viewer">
+      <div class="shot-viewer__chrome">
+        <p class="shot-viewer__counter" id="shot-counter"></p>
+        <button class="shot-viewer__close" type="button" id="shot-close">Close</button>
+      </div>
+      <figure class="shot-viewer__figure">
+        <img class="shot-viewer__img" id="shot-img" src="" alt="" />
+        <figcaption class="shot-viewer__caption" id="shot-caption"></figcaption>
+      </figure>
+      <div class="shot-viewer__nav">
+        <button class="shot-viewer__navbtn" type="button" id="shot-prev">Previous</button>
+        <button class="shot-viewer__navbtn" type="button" id="shot-next">Next</button>
+      </div>
+    </dialog>
+  )}
+
+  <script>
+    import gsap from 'gsap';
+    import { ScrollTrigger } from 'gsap/ScrollTrigger';
+    gsap.registerPlugin(ScrollTrigger);
+
+    interface Shot { src: string; alt: string; caption?: string }
+    const readScreenshots = (): Shot[] => {
+      try {
+        return JSON.parse(document.getElementById('story-shots')?.textContent || '[]') as Shot[];
+      } catch {
+        return [];
+      }
+    };
+
+    const createdTriggers: ScrollTrigger[] = [];
+    const teardownStory = () => {
+      createdTriggers.forEach((trigger) => trigger.kill());
+      createdTriggers.length = 0;
+      ScrollTrigger.getAll().forEach((trigger) => trigger.kill());
+    };
+    document.addEventListener('astro:before-swap', teardownStory);
+
+    const initProjectPage = () => {
+      const story = document.querySelector<HTMLElement>('[data-story]');
+      if (!story || story.dataset.bound === 'true') return;
+      story.dataset.bound = 'true';
+      const screenshots = readScreenshots();
+      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      const markers = Array.from(document.querySelectorAll<HTMLElement>('[data-marker]'));
+      const sections = Array.from(story.querySelectorAll<HTMLElement>('[data-panel-section]'));
+      const setActive = (name?: string) => {
+        markers.forEach((m) => m.classList.toggle('is-active', m.dataset.marker === name));
+        sections.forEach((s) => s.classList.toggle('is-active', s.dataset.panelSection === name));
+      };
+
+      markers.forEach((marker) => {
+        marker.addEventListener('click', () => {
+          const name = marker.dataset.marker;
+          const id = marker.dataset.target;
+          const section = id ? document.getElementById(id) : null;
+          if (section) {
+            section.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' });
+            setActive(name);
+            window.dispatchEvent(new CustomEvent('project:marker', { detail: { marker: name } }));
+          }
+        });
+      });
+
+      const emitScroll = (progress: number) => {
+        window.dispatchEvent(new CustomEvent('project:scroll', { detail: { progress } }));
+      };
+
+      const bar = document.querySelector<HTMLElement>('[data-progress-bar]');
+      const progressTrigger = ScrollTrigger.create({
+        trigger: story,
+        start: 'top top',
+        end: 'bottom bottom',
+        onUpdate: (self) => {
+          emitScroll(self.progress);
+          if (reducedMotion && bar) bar.style.transform = `scaleX(${self.progress})`;
+        },
+      });
+      createdTriggers.push(progressTrigger);
+      emitScroll(0);
+
+      // Staggered depth reveals for text, lists and screenshots.
+      if (!reducedMotion) {
+        const reveals = Array.from(story.querySelectorAll<HTMLElement>('.story-reveal'));
+        reveals.forEach((el) => {
+          const depth = Number(el.dataset.depth || 24);
+          const tween = gsap.fromTo(
+            el,
+            { opacity: 0, y: depth, scale: 0.985 },
+            {
+              opacity: 1,
+              y: 0,
+              scale: 1,
+              duration: 0.85,
+              ease: 'power3.out',
+              scrollTrigger: { trigger: el, start: 'top 90%', once: true },
+            },
+          );
+          if (tween.scrollTrigger) createdTriggers.push(tween.scrollTrigger);
+        });
+
+        if (bar) {
+          const barTween = gsap.fromTo(
+            bar,
+            { scaleX: 0 },
+            {
+              scaleX: 1,
+              ease: 'none',
+              scrollTrigger: { trigger: story, start: 'top top', end: 'bottom bottom', scrub: 0.25 },
+            },
+          );
+          if (barTween.scrollTrigger) createdTriggers.push(barTween.scrollTrigger);
+        }
+      } else if (bar) {
+        bar.style.transform = 'scaleX(0)';
+      }
+
+      // Highlight the marker for whichever story section is in view.
+      sections.forEach((section) => {
+        const name = section.dataset.panelSection;
+        if (!name || !markers.some((m) => m.dataset.marker === name)) return;
+        const trigger = ScrollTrigger.create({
+          trigger: section,
+          start: 'top 55%',
+          end: 'bottom 45%',
+          onEnter: () => {
+            setActive(name);
+            window.dispatchEvent(new CustomEvent('project:marker', { detail: { marker: name } }));
+          },
+          onEnterBack: () => {
+            setActive(name);
+            window.dispatchEvent(new CustomEvent('project:marker', { detail: { marker: name } }));
+          },
+        });
+        createdTriggers.push(trigger);
+      });
+
+      // Screenshot viewer
+      const dialog = document.getElementById('shot-viewer');
+      const img = document.getElementById('shot-img') as HTMLImageElement | null;
+      const caption = document.getElementById('shot-caption');
+      const counter = document.getElementById('shot-counter');
+      const closeBtn = document.getElementById('shot-close');
+      const prevBtn = document.getElementById('shot-prev');
+      const nextBtn = document.getElementById('shot-next');
+      const triggers = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-shot-open]'));
+      let current = 0;
+
+      const renderShot = (index: number) => {
+        if (!screenshots.length) return;
+        current = (index + screenshots.length) % screenshots.length;
+        const shot = screenshots[current];
+        if (img) { img.src = shot.src; img.alt = shot.alt || ''; }
+        if (caption) caption.textContent = shot.caption || shot.alt || '';
+        if (counter) counter.textContent = `${current + 1} / ${screenshots.length}`;
+      };
+
+      const openShot = (index: number) => {
+        if (!(dialog instanceof HTMLDialogElement)) return;
+        renderShot(index);
+        dialog.showModal();
+      };
+
+      triggers.forEach((btn) => {
+        btn.addEventListener('click', () => openShot(Number(btn.dataset.shotOpen || 0)));
+      });
+      closeBtn?.addEventListener('click', () => dialog instanceof HTMLDialogElement && dialog.close());
+      prevBtn?.addEventListener('click', () => renderShot(current - 1));
+      nextBtn?.addEventListener('click', () => renderShot(current + 1));
+      dialog?.addEventListener('click', (e) => {
+        if (e.target === dialog && dialog instanceof HTMLDialogElement) dialog.close();
+      });
+      dialog?.addEventListener('keydown', (e) => {
+        if (!(dialog instanceof HTMLDialogElement) || !dialog.open) return;
+        if (e.key === 'ArrowLeft') { e.preventDefault(); renderShot(current - 1); }
+        if (e.key === 'ArrowRight') { e.preventDefault(); renderShot(current + 1); }
+      });
+
+      ScrollTrigger.refresh();
+    };
+
+    document.addEventListener('astro:page-load', initProjectPage);
+    initProjectPage();
+  </script>
+</Base>

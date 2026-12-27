@@ -1,0 +1,73 @@
+---
+import Base from '../layouts/Base.astro';
+import { site } from '../data/site';
+---
+
+<Base title="Contact" description={`Contact ${site.name}`}>
+  <p class="eyebrow">Contact</p>
+  <h1 class="page-title">Get in touch</h1>
+  <p class="section__intro">Open to internships and good conversations about building things.</p>
+
+  <div class="contact-layout">
+    <div class="contact-beacon" aria-hidden="true">
+      <div class="contact-beacon__ring contact-beacon__ring--a"></div>
+      <div class="contact-beacon__ring contact-beacon__ring--b"></div>
+      <div class="contact-beacon__ring contact-beacon__ring--c"></div>
+      <div class="contact-beacon__core"></div>
+    </div>
+
+    <div>
+      <ul class="contact-list">
+        <li>
+          <span class="contact-list__label">Email</span>
+          <div class="contact-email">
+            <a href={`mailto:${site.email}`} id="contact-email-link">{site.email}</a>
+            <button class="copy-btn" type="button" id="copy-email" data-email={site.email}>Copy email</button>
+            <span class="copy-status" id="copy-status" aria-live="polite"></span>
+          </div>
+        </li>
+        <li>
+          <span class="contact-list__label">GitHub</span>
+          <a href={site.links.github} rel="noopener noreferrer" target="_blank">{site.links.github} &#8599;</a>
+        </li>
+        <li>
+          <span class="contact-list__label">LinkedIn</span>
+          <a href={site.links.linkedin} rel="noopener noreferrer" target="_blank">Kriss Shrestha &#8599;</a>
+        </li>
+        <li>
+          <span class="contact-list__label">Instagram</span>
+          <a href={site.links.instagram} rel="noopener noreferrer" target="_blank">@kriss_sstha &#8599;</a>
+        </li>
+      </ul>
+    </div>
+  </div>
+
+  <script>
+    const initCopy = () => {
+      const btn = document.getElementById('copy-email');
+      const status = document.getElementById('copy-status');
+      if (!(btn instanceof HTMLButtonElement) || btn.dataset.bound === 'true') return;
+      btn.dataset.bound = 'true';
+      btn.addEventListener('click', async () => {
+        const email = btn.dataset.email || '';
+        try {
+          await navigator.clipboard.writeText(email);
+          if (status) status.textContent = 'Copied';
+        } catch {
+          const ta = document.createElement('textarea');
+          ta.value = email;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          ta.remove();
+          if (status) status.textContent = 'Copied';
+        }
+        window.setTimeout(() => { if (status) status.textContent = ''; }, 1600);
+      });
+    };
+    document.addEventListener('astro:page-load', initCopy);
+    initCopy();
+  </script>
+</Base>

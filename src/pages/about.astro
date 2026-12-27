@@ -1,0 +1,363 @@
+---
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
+import Base from '../layouts/Base.astro';
+import { site } from '../data/site';
+
+const portraitFile = ['portrait.jpg', 'portrait.jpeg', 'portrait.png', 'portrait.webp'].find((file) =>
+  existsSync(resolve(process.cwd(), 'public', 'images', file)),
+);
+const portraitSrc = portraitFile ? `/images/${portraitFile}` : null;
+
+interface EducationStop {
+  id: string;
+  label: string;
+  title: string;
+  detail: string;
+  x: number;
+  y: number;
+}
+
+const education: EducationStop[] = [
+  {
+    id: 'gbs',
+    label: 'Stop 01 · Completed',
+    title: '+2 — Gandaki Boarding School (GBS)',
+    detail: 'Completed +2 at Gandaki Boarding School (GBS).',
+    x: 130,
+    y: 215,
+  },
+  {
+    id: 'hce',
+    label: 'Stop 02 · Now',
+    title: 'Computer Engineering — Himalaya College of Engineering',
+    detail: 'Currently studying Computer Engineering (BCT) at Himalaya College of Engineering, affiliated to IOE.',
+    x: 470,
+    y: 115,
+  },
+];
+
+interface SkillNode {
+  id: string;
+  name: string;
+  group: 'core' | 'found';
+  note: string;
+  x: number;
+  y: number;
+}
+
+// Core skills are the ones specified in the brief; "found" skills appear in
+// the user's project content or in this portfolio's own source code.
+const skills: SkillNode[] = [
+  { id: 'python', name: 'Python', group: 'core', note: 'Listed among your core languages.', x: 110, y: 110 },
+  { id: 'javascript', name: 'JavaScript', group: 'core', note: 'Used across your full-stack web projects and this portfolio.', x: 215, y: 65 },
+  { id: 'react', name: 'React', group: 'core', note: 'React 19 in Moodify and Student Management System.', x: 330, y: 105 },
+  { id: 'nodejs', name: 'Node.js', group: 'core', note: 'Backend runtime in Moodify and Student Management System.', x: 270, y: 190 },
+  { id: 'mongodb', name: 'MongoDB', group: 'core', note: 'Database with Mongoose models in both web apps.', x: 165, y: 235 },
+  { id: 'typescript', name: 'TypeScript', group: 'found', note: 'Used in this portfolio’s source and type checking.', x: 435, y: 70 },
+  { id: 'astro', name: 'Astro', group: 'found', note: 'Framework behind this space portfolio.', x: 515, y: 135 },
+  { id: 'threejs', name: 'Three.js', group: 'found', note: '3D universe and GPGPU particle simulation in this portfolio.', x: 455, y: 215 },
+  { id: 'glsl', name: 'GLSL', group: 'found', note: 'Custom particle and glow shaders in this portfolio.', x: 555, y: 245 },
+  { id: 'gsap', name: 'GSAP', group: 'found', note: 'Camera flights, ScrollTrigger stories and text reveals here.', x: 380, y: 285 },
+  { id: 'express', name: 'Express', group: 'found', note: 'REST APIs in Moodify and Student Management System.', x: 85, y: 185 },
+  { id: 'vite', name: 'Vite', group: 'found', note: 'Build tool in Moodify, Student Management System and this site.', x: 205, y: 145 },
+  { id: 'tailwind', name: 'Tailwind CSS', group: 'found', note: 'Styling in Student Management System.', x: 125, y: 295 },
+  { id: 'htmlcss', name: 'HTML & CSS', group: 'found', note: 'Markup and styling in this portfolio and your web projects.', x: 245, y: 315 },
+  { id: 'restjwt', name: 'REST · JWT · OAuth', group: 'found', note: 'Protected REST routes, JWT auth and Google OAuth 2.0 in your projects.', x: 320, y: 230 },
+  { id: 'blender', name: 'Blender', group: 'found', note: '3D modeling, animation and rendering in Solar System Animation.', x: 495, y: 315 },
+  { id: 'gemini', name: 'Gemini API', group: 'found', note: 'Google Gemini (gemini-2.0-flash) in Moodify.', x: 60, y: 70 },
+];
+
+const edges: [string, string][] = [
+  ['python', 'javascript'], ['javascript', 'react'], ['react', 'typescript'],
+  ['typescript', 'astro'], ['astro', 'threejs'], ['threejs', 'glsl'],
+  ['glsl', 'gsap'], ['gsap', 'blender'], ['javascript', 'nodejs'],
+  ['nodejs', 'mongodb'], ['mongodb', 'express'], ['express', 'vite'],
+  ['vite', 'htmlcss'], ['htmlcss', 'tailwind'], ['nodejs', 'restjwt'],
+  ['restjwt', 'react'], ['python', 'gemini'], ['gemini', 'express'],
+];
+
+const byId = Object.fromEntries(skills.map((skill) => [skill.id, skill]));
+const lines = edges.map(([a, b]) => {
+  const from = byId[a];
+  const to = byId[b];
+  return from && to
+    ? { x1: from.x, y1: from.y, x2: to.x, y2: to.y, from: from.id, to: to.id }
+    : null;
+}).filter((line): line is { x1: number; y1: number; x2: number; y2: number; from: string; to: string } => line !== null);
+---
+
+<Base title="About" description={`About ${site.name}`}>
+  <div class="about-header">
+    <div>
+      <p class="eyebrow">About</p>
+      <h1 class="page-title">Kriss Shrestha</h1>
+      <p class="hero__line">{site.oneLiner}</p>
+    </div>
+    {
+      portraitSrc && (
+        <figure class="portrait">
+          <img
+            src={portraitSrc}
+            alt="Portrait of Kriss Shrestha"
+            width="360"
+            height="360"
+            loading="lazy"
+          />
+        </figure>
+      )
+    }
+  </div>
+
+  <div class="prose section">
+    <p>{site.about}</p>
+  </div>
+
+  <section class="case-section" aria-labelledby="education-heading">
+    <p class="eyebrow">Flight path</p>
+    <h2 id="education-heading">Education</h2>
+    <p class="section__intro">Two stops: where I finished +2, and where I am studying now.</p>
+
+    <div class="education-path" data-education>
+      <svg class="education-path__map" viewBox="0 0 600 280" role="group" aria-label="Two-stop education flight path">
+        <path class="education-path__curve" d="M 130 215 Q 300 275 470 115" fill="none" aria-hidden="true" />
+        <circle class="education-path__ship" cx="130" cy="215" r="4" data-education-ship aria-hidden="true" />
+        {
+          education.map((stop) => (
+            <g class="education-path__stop" data-education-slot={stop.id}>
+              <circle
+                class="education-path__hit"
+                cx={stop.x}
+                cy={stop.y}
+                r="26"
+                tabindex="0"
+                role="button"
+                data-education-stop={stop.id}
+                aria-label={`${stop.title}. ${stop.detail}`}
+                aria-pressed="false"
+              />
+              <circle class="education-path__dot" cx={stop.x} cy={stop.y} r="7" aria-hidden="true" />
+              <text class="education-path__label" x={stop.x} y={stop.y - 22} text-anchor="middle">
+                {stop.id === 'gbs' ? '+2 · GBS' : 'BCT · HCE / IOE'}
+              </text>
+            </g>
+          ))
+        }
+      </svg>
+
+      <div class="education-path__card" aria-live="polite">
+        <p class="eyebrow" id="education-label">{education[0].label}</p>
+        <h3 class="education-path__title" id="education-title">{education[0].title}</h3>
+        <p class="education-path__detail" id="education-detail">{education[0].detail}</p>
+        <div class="education-path__controls">
+          <button class="shot-viewer__navbtn" type="button" data-education-nav="0">Stop 01</button>
+          <button class="shot-viewer__navbtn" type="button" data-education-nav="1">Stop 02</button>
+        </div>
+      </div>
+
+      <noscript>
+        <ul class="constellation__fallback">
+          {education.map((stop) => (
+            <li><strong>{stop.title}:</strong> {stop.detail}</li>
+          ))}
+        </ul>
+      </noscript>
+    </div>
+  </section>
+
+  <section class="case-section" aria-labelledby="skills-heading">
+    <p class="eyebrow">Skills constellation</p>
+    <h2 id="skills-heading">Skills</h2>
+    <p class="section__intro">
+      Hover, tap or focus a star to see where it appears. Bright stars are the core skills; the rest come from my projects and this site.
+    </p>
+
+    <div class="skills-constellation" data-skills>
+      <svg class="skills-constellation__map" viewBox="0 0 600 360" role="group" aria-label="Interactive skills constellation">
+        <defs>
+          <filter id="skill-glow" x="-50%" y="-50%" width="200%" height="200%">
+            <feGaussianBlur stdDeviation="3" result="blur" />
+            <feMerge>
+              <feMergeNode in="blur" />
+              <feMergeNode in="SourceGraphic" />
+            </feMerge>
+          </filter>
+        </defs>
+        <g class="skills-constellation__lines" aria-hidden="true">
+          {lines.map((line) => (
+            <line
+              x1={line.x1}
+              y1={line.y1}
+              x2={line.x2}
+              y2={line.y2}
+              data-edge-from={line.from}
+              data-edge-to={line.to}
+            />
+          ))}
+        </g>
+        <g class="skills-constellation__stars">
+          {skills.map((skill) => (
+            <g class="skills-constellation__node" data-skill-slot={skill.id}>
+              <circle
+                class={`skills-constellation__hit ${skill.group === 'core' ? 'is-core' : ''}`}
+                cx={skill.x}
+                cy={skill.y}
+                r="20"
+                tabindex="0"
+                role="button"
+                data-skill={skill.id}
+                aria-label={`${skill.name}: ${skill.note}`}
+                aria-pressed="false"
+              />
+              <circle
+                class={`skills-constellation__star ${skill.group === 'core' ? 'is-core' : ''}`}
+                cx={skill.x}
+                cy={skill.y}
+                r={skill.group === 'core' ? 5.5 : 3.5}
+                aria-hidden="true"
+              />
+              {skill.group === 'core' && (
+                <text class="skills-constellation__label" x={skill.x} y={skill.y - 14} text-anchor="middle">
+                  {skill.name}
+                </text>
+              )}
+            </g>
+          ))}
+        </g>
+      </svg>
+
+      <div class="skills-constellation__note" aria-live="polite">
+        <p class="eyebrow skills-constellation__note-label" id="skill-label">Python</p>
+        <p class="skills-constellation__note-text" id="skill-note">{skills[0].note}</p>
+      </div>
+
+      <noscript>
+        <ul class="constellation__fallback">
+          {skills.map((skill) => (
+            <li><strong>{skill.name}:</strong> {skill.note}</li>
+          ))}
+        </ul>
+      </noscript>
+    </div>
+  </section>
+
+  <section class="case-section" aria-labelledby="about-links">
+    <h2 id="about-links">Elsewhere</h2>
+    <ul class="link-list">
+      <li><a href={site.links.github} rel="noopener noreferrer" target="_blank">GitHub &#8599;</a></li>
+      <li><a href={site.links.linkedin} rel="noopener noreferrer" target="_blank">LinkedIn &#8599;</a></li>
+      <li><a href={site.links.instagram} rel="noopener noreferrer" target="_blank">Instagram &#8599;</a></li>
+    </ul>
+  </section>
+
+  <script type="application/json" id="about-data" is:inline set:html={JSON.stringify({ education, skills })} />
+
+  <script>
+    import gsap from 'gsap';
+
+    interface EducationStop { id: string; label: string; title: string; detail: string; x: number; y: number }
+    interface SkillNode { id: string; name: string; group: string; note: string; x: number; y: number }
+    const readData = () => JSON.parse(document.getElementById('about-data')?.textContent || '{}') as {
+      education?: EducationStop[];
+      skills?: SkillNode[];
+    };
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    const initEducation = () => {
+      const root = document.querySelector<HTMLElement>('[data-education]');
+      if (!root || root.dataset.bound === 'true') return;
+      root.dataset.bound = 'true';
+      const data = readData();
+      const label = document.getElementById('education-label');
+      const title = document.getElementById('education-title');
+      const detail = document.getElementById('education-detail');
+      const ship = root.querySelector<SVGCircleElement>('[data-education-ship]');
+      const hits = Array.from(root.querySelectorAll<HTMLElement>('[data-education-stop]'));
+      const navs = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-education-nav]'));
+
+      const activate = (index: number) => {
+        const stop = data.education?.[index];
+        if (!stop) return;
+        if (label) label.textContent = stop.label;
+        if (title) title.textContent = stop.title;
+        if (detail) detail.textContent = stop.detail;
+        hits.forEach((hit) => {
+          const on = hit.dataset.educationStop === stop.id;
+          hit.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+        navs.forEach((btn) => btn.classList.toggle('is-active', Number(btn.dataset.educationNav) === index));
+        if (ship) {
+          gsap.to(ship, {
+            attr: { cx: stop.x, cy: stop.y },
+            duration: reducedMotion ? 0 : 0.75,
+            ease: 'power2.inOut',
+            overwrite: true,
+          });
+        }
+      };
+
+      hits.forEach((hit) => {
+        const index = (data.education || []).findIndex((stop) => stop.id === hit.dataset.educationStop);
+        hit.addEventListener('mouseenter', () => activate(index));
+        hit.addEventListener('focus', () => activate(index));
+        hit.addEventListener('click', () => activate(index));
+        hit.addEventListener('keydown', (event) => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            activate(index);
+          }
+        });
+      });
+      navs.forEach((btn) => btn.addEventListener('click', () => activate(Number(btn.dataset.educationNav || 0))));
+      activate(0);
+    };
+
+    const initSkills = () => {
+      const root = document.querySelector<HTMLElement>('[data-skills]');
+      if (!root || root.dataset.bound === 'true') return;
+      root.dataset.bound = 'true';
+      const data = readData();
+      const label = document.getElementById('skill-label');
+      const note = document.getElementById('skill-note');
+      const hits = Array.from(root.querySelectorAll<HTMLElement>('[data-skill]'));
+      const lines = Array.from(root.querySelectorAll<SVGLineElement>('.skills-constellation__lines line'));
+      const byId = Object.fromEntries((data.skills || []).map((skill) => [skill.id, skill]));
+
+      const activate = (id: string) => {
+        const skill = byId[id];
+        if (!skill) return;
+        if (label) label.textContent = skill.name;
+        if (note) note.textContent = skill.note;
+        hits.forEach((hit) => {
+          const on = hit.dataset.skill === id;
+          hit.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+        lines.forEach((line) => {
+          line.classList.toggle('is-active', line.dataset.edgeFrom === id || line.dataset.edgeTo === id);
+        });
+      };
+
+      hits.forEach((hit) => {
+        const id = hit.dataset.skill;
+        if (!id) return;
+        hit.addEventListener('mouseenter', () => activate(id));
+        hit.addEventListener('focus', () => activate(id));
+        hit.addEventListener('click', () => activate(id));
+        hit.addEventListener('keydown', (event) => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            activate(id);
+          }
+        });
+      });
+      activate('python');
+    };
+
+    document.addEventListener('astro:page-load', () => {
+      initEducation();
+      initSkills();
+    });
+    initEducation();
+    initSkills();
+  </script>
+</Base>
