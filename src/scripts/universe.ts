@@ -3,9 +3,11 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { GPUComputationRenderer } from 'three/addons/misc/GPUComputationRenderer.js';
 import { navigate } from 'astro:transitions/client';
 import gsap from 'gsap';
+import { clusterVisuals, type ClusterPalette } from '../data/clusterVisuals';
 
 type BodyType = 'nebula' | 'ringed-planet' | 'star-system';
 
@@ -32,16 +34,6 @@ interface Body {
 }
 
 const MAX_BODIES = 8;
-
-const COLOR = {
-  gold: new THREE.Color('#e3c48d'),
-  blue: new THREE.Color('#a9c0e6'),
-  cyan: new THREE.Color('#bcd5e8'),
-  rose: new THREE.Color('#d8a9a0'),
-  amber: new THREE.Color('#efbe85'),
-  dust: new THREE.Color('#6b584c'),
-  white: new THREE.Color('#f1eee8'),
-};
 
 // --- GPU particle simulation (GPGPU / FBO) ---
 // Two float textures hold position and velocity. Static home/param textures hold
@@ -188,12 +180,22 @@ const GPU_RENDER_VERTEX = /* glsl */ `
   attribute float aSeed;
   attribute float aLayer;
   attribute float aGroup;
+  attribute float aRadiusT;
   uniform sampler2D texturePosition;
   uniform float uTime;
   uniform float uPixelRatio;
   uniform float uMotion;
   uniform float uReveal;
   uniform float uSizeScale;
+  uniform float uClusterOpacity;
+  uniform float uCoreOpacityMin;
+  uniform float uCoreOpacityFalloff;
+  uniform float uCoreSizeMin;
+  uniform float uCoreSizeFalloff;
+  uniform vec3 uLightTint;
+  uniform float uLightTintAmount;
+  uniform float uLightColorBoost;
+  uniform float uLightAlphaBoost;
   uniform vec3 uLightPos[${MAX_BODIES}];
   uniform float uLightPower[${MAX_BODIES}];
   varying vec3 vColor;
@@ -204,7 +206,21 @@ const GPU_RENDER_VERTEX = /* glsl */ `
     vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
     gl_Position = projectionMatrix * mvPosition;
     float depth = max(-mvPosition.z, 0.5);
-    gl_PointSize = clamp(aSize * uSizeScale * uPixelRatio * (95.0 / depth), 0.85, mix(24.0, 6.0, aLayer) * uPixelRatio);
+
+    // Cluster-only core falloff: smaller, dimmer points near the core so individual
+    // stars stay distinct. Background group (aGroup == 0) keeps sizeFactor/alpha 1.
+    float sizeFactor = 1.0;
+    float alphaFactor = 1.0;
+    if (aGroup > 0.5) {
+      float t = clamp(aRadiusT, 0.0, 1.0);
+      sizeFactor = mix(uCoreSizeMin, 1.0, smoothstep(0.0, max(uCoreSizeFalloff, 0.001), t));
+      alphaFactor = mix(uCoreOpacityMin, 1.0, smoothstep(0.0, max(uCoreOpacityFalloff, 0.001), t)) * uClusterOpacity;
+    }
+    gl_PointSize = clamp(
+      aSize * sizeFactor * uSizeScale * uPixelRatio * (95.0 / depth),
+      0.85,
+      max(mix(24.0, 6.0, aLayer) * sizeFactor * uPixelRatio, 0.85)
+    );
 
     float nearFade = smoothstep(0.7, 3.0, depth);
     float farFade = 1.0 - smoothstep(48.0, 92.0, depth);
@@ -219,12 +235,12 @@ const GPU_RENDER_VERTEX = /* glsl */ `
         if (i == gi) {
           float dist = distance(pos, uLightPos[i]);
           float lit = uLightPower[i] * exp(-dist * dist * 0.085);
-          litColor += vec3(1.0, 0.87, 0.67) * lit * 0.45 + aColor * lit * 0.85;
-          litBoost += lit * 0.8;
+          litColor += uLightTint * lit * uLightTintAmount + aColor * lit * uLightColorBoost;
+          litBoost += lit * uLightAlphaBoost;
         }
       }
     }
-    vAlpha = uReveal * nearFade * farFade * twinkle * layerAlpha * litBoost;
+    vAlpha = uReveal * nearFade * farFade * twinkle * layerAlpha * alphaFactor * litBoost;
     vColor = litColor;
     vLayer = aLayer;
   }
@@ -605,16 +621,61 @@ interface ParticleField {
   setDrawFraction: (fraction: number, sizeScale: number) => void;
 }
 
+function paletteForProject(id: string): ClusterPalette {
+  const palettes: Record<string, ClusterPalette> = clusterVisuals.palettes;
+  return palettes[id] ?? clusterVisuals.palettes.fallback;
+}
+
+interface RgbStop {
+  r: number;
+  g: number;
+  b: number;
+}
+
+interface GroupPaletteStops {
+  bodyType: BodyType;
+  core: RgbStop;
+  middle: RgbStop;
+  edge: RgbStop;
+  radiusScale: number;
+  coreStop: number;
+  middleStop: number;
+}
+
 function createParticleField(
   renderer: THREE.WebGLRenderer,
   pixelRatio: number,
   motion: number,
-  bodyTypes: BodyType[],
+  projectDefs: { id: string; bodyType: BodyType }[],
   centers: THREE.Vector3[],
   textureSize: number,
 ): ParticleField {
   const total = textureSize * textureSize;
-  const groupCount = bodyTypes.length + 1;
+  const groupCount = projectDefs.length + 1;
+  const pConf = clusterVisuals.particles;
+
+  // Precompute per-project palette stops in sRGB channel values so HSL jitter is
+  // perceptual and gradients blend smoothly between core -> middle -> edge.
+  const srgbScratch = { r: 0, g: 0, b: 0 };
+  const toSrgbStop = (hex: string): RgbStop => {
+    new THREE.Color(hex).getRGB(srgbScratch, THREE.SRGBColorSpace);
+    return { r: srgbScratch.r, g: srgbScratch.g, b: srgbScratch.b };
+  };
+  const groupPalettes: (GroupPaletteStops | null)[] = [null];
+  for (let g = 1; g < groupCount; g++) {
+    const def = projectDefs[g - 1]!;
+    const p = paletteForProject(def.id);
+    const coreStop = THREE.MathUtils.clamp(p.coreStop, 0, 1);
+    groupPalettes.push({
+      bodyType: def.bodyType,
+      core: toSrgbStop(p.core),
+      middle: toSrgbStop(p.middle),
+      edge: toSrgbStop(p.edge),
+      radiusScale: Math.max(p.radiusScale, 0.001),
+      coreStop,
+      middleStop: THREE.MathUtils.clamp(Math.max(p.middleStop, coreStop + 0.001), coreStop, 1),
+    });
+  }
 
   const home = new Float32Array(total * 4);
   const params = new Float32Array(total * 4);
@@ -626,15 +687,58 @@ function createParticleField(
   const sizes = new Float32Array(total);
   const seeds = new Float32Array(total);
   const layers = new Float32Array(total);
+  const radii = new Float32Array(total);
+
+  const c = new THREE.Color();
+  const hsl = { h: 0, s: 0, l: 0 };
 
   for (let i = 0; i < total; i++) {
     const group = i % groupCount;
-    const slot = group === 0 ? ambientSlot() : bodySlot(bodyTypes[group - 1]!, i);
     const seed = Math.random();
     const temp = Math.random();
     const center = group === 0 ? null : centers[group - 1] ?? new THREE.Vector3();
-    const tint = temperatureColor(temp);
-    const c = tint.clone().multiplyScalar(slot.brightness);
+    let slot: ParticleSlot;
+    let radiusT = 1;
+
+    if (group === 0) {
+      // Deep-space background stays white with faint temperature tints.
+      slot = ambientSlot();
+      c.copy(temperatureColor(temp)).multiplyScalar(slot.brightness * pConf.ambientOpacity);
+    } else {
+      const gp = groupPalettes[group]!;
+      slot = bodySlot(gp.bodyType, i);
+      // Normalised home radius is static per particle, so colours/size stay stable
+      // while stars orbit, lag on drag or swirl around the light.
+      radiusT = THREE.MathUtils.clamp(Math.hypot(slot.x, slot.y, slot.z) / gp.radiusScale, 0, 1);
+
+      let r: number;
+      let g: number;
+      let b: number;
+      if (radiusT <= gp.coreStop) {
+        r = gp.core.r;
+        g = gp.core.g;
+        b = gp.core.b;
+      } else if (radiusT < gp.middleStop) {
+        const k = THREE.MathUtils.smoothstep(radiusT, gp.coreStop, gp.middleStop);
+        r = gp.core.r + (gp.middle.r - gp.core.r) * k;
+        g = gp.core.g + (gp.middle.g - gp.core.g) * k;
+        b = gp.core.b + (gp.middle.b - gp.core.b) * k;
+      } else {
+        const k = THREE.MathUtils.smoothstep(radiusT, gp.middleStop, 1);
+        r = gp.middle.r + (gp.edge.r - gp.middle.r) * k;
+        g = gp.middle.g + (gp.edge.g - gp.middle.g) * k;
+        b = gp.middle.b + (gp.edge.b - gp.middle.b) * k;
+      }
+
+      c.setRGB(r, g, b, THREE.SRGBColorSpace);
+      c.getHSL(hsl, THREE.SRGBColorSpace);
+      const hueOffset = (Math.random() * 2 - 1) * pConf.hueJitter;
+      const satOffset = (Math.random() * 2 - 1) * pConf.satJitter;
+      c.setHSL(hsl.h + hueOffset, hsl.s + satOffset, hsl.l, THREE.SRGBColorSpace);
+      const brightnessVar = Math.max(0.05, 1 + (Math.random() * 2 - 1) * pConf.brightnessJitter);
+      // c is now linear working-space RGB after setHSL conversion.
+      c.multiplyScalar(slot.brightness * brightnessVar);
+    }
 
     home[i * 4] = slot.x;
     home[i * 4 + 1] = slot.y;
@@ -662,6 +766,7 @@ function createParticleField(
     sizes[i] = slot.sizeScale;
     seeds[i] = seed;
     layers[i] = slot.layer;
+    radii[i] = radiusT;
   }
 
   const makeStaticTexture = (data: Float32Array): THREE.DataTexture => {
@@ -683,6 +788,7 @@ function createParticleField(
   geometry.setAttribute('aSeed', new THREE.BufferAttribute(seeds, 1));
   geometry.setAttribute('aLayer', new THREE.BufferAttribute(layers, 1));
   geometry.setAttribute('aGroup', new THREE.BufferAttribute(groups, 1));
+  geometry.setAttribute('aRadiusT', new THREE.BufferAttribute(radii, 1));
   geometry.setDrawRange(0, total);
 
   const material = new THREE.ShaderMaterial({
@@ -695,6 +801,15 @@ function createParticleField(
       uMotion: { value: motion },
       uReveal: { value: 1 },
       uSizeScale: { value: 1 },
+      uClusterOpacity: { value: pConf.clusterOpacity },
+      uCoreOpacityMin: { value: pConf.coreOpacityMin },
+      uCoreOpacityFalloff: { value: pConf.coreOpacityFalloff },
+      uCoreSizeMin: { value: pConf.coreSizeMin },
+      uCoreSizeFalloff: { value: pConf.coreSizeFalloff },
+      uLightTint: { value: new THREE.Color(clusterVisuals.light.tintColor) },
+      uLightTintAmount: { value: clusterVisuals.light.tintAmount },
+      uLightColorBoost: { value: clusterVisuals.light.colorBoost },
+      uLightAlphaBoost: { value: clusterVisuals.light.alphaBoost },
       uLightPos: { value: Array.from({ length: MAX_BODIES }, () => new THREE.Vector3()) },
       uLightPower: { value: new Array<number>(MAX_BODIES).fill(0) },
     },
@@ -911,7 +1026,7 @@ function init(): void {
   renderer.setClearColor(0x08080b, 1);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.0;
+  renderer.toneMappingExposure = clusterVisuals.bloom.exposure;
   container.prepend(renderer.domElement);
 
   const scene = new THREE.Scene();
@@ -933,14 +1048,16 @@ function init(): void {
 
   const composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
-  const bloomBaseStrength = lowPower ? 0.2 : 0.28;
+  const bloomBaseStrength = lowPower ? clusterVisuals.bloom.lowPowerStrength : clusterVisuals.bloom.strength;
   const bloomPass = new UnrealBloomPass(
     new THREE.Vector2(window.innerWidth, window.innerHeight),
     bloomBaseStrength,
-    0.55,
-    0.3,
+    clusterVisuals.bloom.radius,
+    clusterVisuals.bloom.threshold,
   );
   composer.addPass(bloomPass);
+  // Composite bloom in linear HDR first, then apply ACES tone mapping + sRGB once.
+  composer.addPass(new OutputPass());
 
   const renderFrame = (): void => {
     composer.render();
@@ -966,7 +1083,7 @@ function init(): void {
     renderer,
     pixelRatio,
     motion,
-    projects.map((project) => project.bodyType),
+    projects.map((project) => ({ id: project.id, bodyType: project.bodyType })),
     bodyCenters,
     textureSize,
   );
@@ -983,10 +1100,23 @@ function init(): void {
     group.add(core);
     const position = bodyCenters[index]!;
     group.position.copy(position);
-    const haloColor =
-      project.bodyType === 'ringed-planet' ? COLOR.blue : project.bodyType === 'nebula' ? COLOR.amber : COLOR.gold;
-    core.add(makeHalo(pixelRatio, 5.8, 0.28, haloColor));
-    shell.add(makeHalo(pixelRatio, 9.5, 0.06, COLOR.rose));
+    const palette = paletteForProject(project.id);
+    core.add(
+      makeHalo(
+        pixelRatio,
+        palette.haloCore.size,
+        palette.haloCore.intensity,
+        new THREE.Color(palette.haloCore.color),
+      ),
+    );
+    shell.add(
+      makeHalo(
+        pixelRatio,
+        palette.haloShell.size,
+        palette.haloShell.intensity,
+        new THREE.Color(palette.haloShell.color),
+      ),
+    );
     register(core);
     register(shell);
     scene.add(group);
@@ -1020,8 +1150,23 @@ function init(): void {
   const lightIndex = (body: Body): number => bodies.indexOf(body);
   const lightStates: LightState[] = bodies.map((body) => {
     const halo = new THREE.Group();
-    halo.add(makeHalo(pixelRatio, 78, 0.72, new THREE.Color('#ffe4b8')));
-    halo.add(makeHalo(pixelRatio, 24, 0.95, new THREE.Color('#fffdf8')));
+    const lightConf = clusterVisuals.light;
+    halo.add(
+      makeHalo(
+        pixelRatio,
+        lightConf.outerHalo.size,
+        lightConf.outerHalo.intensity,
+        new THREE.Color(lightConf.outerHalo.color),
+      ),
+    );
+    halo.add(
+      makeHalo(
+        pixelRatio,
+        lightConf.innerHalo.size,
+        lightConf.innerHalo.intensity,
+        new THREE.Color(lightConf.innerHalo.color),
+      ),
+    );
     halo.position.copy(body.position);
     halo.visible = false;
     register(halo);
